@@ -7,6 +7,7 @@ import { Badge } from '@/components/ui/badge';
 import { StatRow } from '@/components/ui/stat';
 import { CodeBlock } from '@/components/ui/code-block';
 import { Accordion } from '@/components/ui/accordion';
+import { SignupsToday } from '@/components/marketing/signups-today';
 import { GeckoGlyph } from '@/components/marketing/gecko-mark';
 import {
   FAQ,
@@ -59,6 +60,7 @@ export default function LandingPage() {
         </div>
         <div className="mt-16">
           <StatRow stats={HERO_STATS} />
+          <SignupsToday className="mt-6 text-sm text-muted" />
         </div>
       </Container>
 

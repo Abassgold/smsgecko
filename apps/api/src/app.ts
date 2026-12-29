@@ -13,6 +13,7 @@ import apiKeyRoutes from './routes/apikeys.routes.js';
 import v2Routes from './routes/v2.routes.js';
 import activateRoutes from './routes/activate.routes.js';
 import catalogRoutes from './routes/catalog.routes.js';
+import statsRoutes from './routes/stats.routes.js';
 import orderRoutes from './routes/orders.routes.js';
 import walletRoutes from './routes/wallet.routes.js';
 import depositRoutes from './routes/deposits.routes.js';
@@ -97,6 +98,8 @@ export async function buildApp(opts: BuildAppOptions = {}): Promise<Application>
   // otherwise 401 any /api/v1/* path falling through it.
   app.use('/api/v1/webhooks', webhookRoutes);
   app.use('/api/v1/catalog', catalogRoutes);
+  // Public, no auth: one aggregate number for the landing page.
+  app.use('/api/v1/stats', statsRoutes);
   app.use('/api/v1/orders', orderRoutes);
   app.use('/api/v1', walletRoutes);
   app.use('/api/v1', depositRoutes);
