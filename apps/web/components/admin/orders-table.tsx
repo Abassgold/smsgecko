@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import Link from 'next/link';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -72,7 +73,11 @@ export function OrdersTable({ userId }: { userId?: string }) {
                     <Badge tone={o.source === 'api' ? 'accent' : 'muted'}>{o.source}</Badge>
                   </td>
                   {userId ? null : (
-                    <td className="px-4 py-3 text-xs text-muted">{o.user.email}</td>
+                    <td className="px-4 py-3 text-xs">
+                      <Link href={`/admin/users/${o.user.id}`} className="text-muted hover:text-accent hover:underline">
+                        {o.user.email}
+                      </Link>
+                    </td>
                   )}
                   <td className="px-4 py-3">
                     {o.service}
