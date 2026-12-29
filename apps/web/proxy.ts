@@ -24,13 +24,15 @@ const PUBLIC_EXACT = new Set([
   '/sms-api',
   '/sms-activate-alternative',
   '/blog',
+  '/country',
+  '/services',
   '/llms.txt',
   '/login',
   '/register',
   '/verify-email',
 ]);
 
-const PUBLIC_PREFIXES = ['/docs/', '/verify-email/', '/blog/'];
+const PUBLIC_PREFIXES = ['/docs/', '/verify-email/', '/blog/', '/country/', '/services/'];
 
 const AUTH_ONLY = new Set(['/login', '/register']);
 

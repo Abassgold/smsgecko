@@ -404,3 +404,115 @@ export async function resolveForOrder(
     priceMicro: pick.priceMicro,
   };
 }
+
+/* ---------------- public catalog pages (SEO) ---------------- */
+
+/** "WhatsApp Business" → "whatsapp-business". Empty for names with no Latin letters or digits (those get no page). */
+export function slugify(name: string): string {
+  return name
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/&/g, ' and ')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 60);
+}
+
+/**
+ * Readable, stable slugs for a provider list: from the name, with a "-<code>" suffix when two names collide. Sorted by
+ * code first so the same list always gives the same slugs. Rebuilt from the live list on every call, so switching the
+ * catalog provider never leaves a stale mapping behind.
+ */
+function withSlugs<T extends { code: string; name: string }>(rows: T[]): Array<T & { slug: string }> {
+  const sorted = [...rows].sort((a, b) => a.code.localeCompare(b.code));
+  const count = new Map<string, number>();
+  for (const r of sorted) {
+    const s = slugify(r.name);
+    if (s) count.set(s, (count.get(s) ?? 0) + 1);
+  }
+  const out: Array<T & { slug: string }> = [];
+  for (const r of sorted) {
+    const base = slugify(r.name);
+    if (!base) continue;
+    out.push({ ...r, slug: (count.get(base) ?? 0) > 1 ? `${base}-${slugify(r.code) || 'x'}` : base });
+  }
+  return out;
+}
+
+const inStock = (t: { stock: number | null }) => t.stock == null || t.stock > 0;
+
+/** null = no fresh stored catalog right now (callers answer 503 instead of caching an empty page). */
+export interface CountryOffersView {
+  country: { slug: string; name: string; flagEmoji: string; dialCode: string };
+  offers: Array<{ service: string; serviceSlug: string; priceMicro: number; stock: number | null }>;
+}
+export interface ServiceOffersView {
+  service: { slug: string; name: string };
+  offers: Array<{ country: string; countrySlug: string; flagEmoji: string; priceMicro: number; stock: number | null }>;
+}
+export interface CatalogPagesView {
+  services: Array<{ slug: string; name: string; stockedCountries: number }>;
+  countries: Array<{ slug: string; name: string; stockedServices: number }>;
+}
+
+/** Cheapest in-stock tier (else the cheapest) and the total stock across tiers. */
+function summarise(tiers: Tier[]): { priceMicro: number; stock: number | null } | null {
+  const pick = tiers.find(inStock) ?? tiers[0];
+  if (!pick) return null;
+  return { priceMicro: pick.priceMicro, stock: inStock(pick) ? sumStock(tiers) : 0 };
+}
+
+export async function countryOffersBySlug(slug: string): Promise<CountryOffersView | 'unavailable' | null> {
+  const ctries = withSlugs(await countries());
+  const c = ctries.find((x) => x.slug === slug);
+  if (!c) return null;
+  const all = await catalogCached(`pages:country:${c.code}`, () => priceTiersAllServices(undefined, c.code));
+  if (!all) return 'unavailable';
+  const svcs = new Map(withSlugs(await services()).map((s) => [s.code, s]));
+  const offers: CountryOffersView['offers'] = [];
+  for (const [serviceCode, byCountry] of all) {
+    const s = svcs.get(serviceCode);
+    const sum = s ? summarise(byCountry.get(c.code) ?? []) : null;
+    if (s && sum) offers.push({ service: s.name, serviceSlug: s.slug, ...sum });
+  }
+  offers.sort((a, b) => a.service.localeCompare(b.service));
+  return { country: { slug: c.slug, name: c.name, flagEmoji: iso2ToFlag(c.iso2), dialCode: c.dialCode ?? '' }, offers };
+}
+
+export async function serviceOffersBySlug(slug: string): Promise<ServiceOffersView | 'unavailable' | null> {
+  const s = withSlugs(await services()).find((x) => x.slug === slug);
+  if (!s) return null;
+  const byCountry = await catalogCached(`pages:service:${s.code}`, () => priceTiersByCountry(s.code));
+  const names = new Map(withSlugs(await countries()).map((c) => [c.code, c]));
+  const offers: ServiceOffersView['offers'] = [];
+  for (const [countryCode, tiers] of byCountry) {
+    const c = names.get(countryCode);
+    const sum = c ? summarise(tiers) : null;
+    if (c && sum) offers.push({ country: c.name, countrySlug: c.slug, flagEmoji: iso2ToFlag(c.iso2), ...sum });
+  }
+  if (!offers.length) return 'unavailable';
+  offers.sort((a, b) => a.priceMicro - b.priceMicro);
+  return { service: { slug: s.slug, name: s.name }, offers };
+}
+
+/** Every service and country that has a page, with how much is in stock: feeds the sitemap and the index pages. */
+export async function catalogPages(): Promise<CatalogPagesView | 'unavailable'> {
+  const all = await catalogCached('pages:index', () => priceTiersAllServices());
+  if (!all) return 'unavailable';
+  const svcs = withSlugs(await services());
+  const ctries = withSlugs(await countries());
+  const perCountry = new Map<string, number>();
+  const perService = new Map<string, number>();
+  for (const [serviceCode, byCountry] of all) {
+    for (const [countryCode, tiers] of byCountry) {
+      if (!tiers.some(inStock)) continue;
+      perService.set(serviceCode, (perService.get(serviceCode) ?? 0) + 1);
+      perCountry.set(countryCode, (perCountry.get(countryCode) ?? 0) + 1);
+    }
+  }
+  return {
+    services: svcs.map((s) => ({ slug: s.slug, name: s.name, stockedCountries: perService.get(s.code) ?? 0 })),
+    countries: ctries.map((c) => ({ slug: c.slug, name: c.name, stockedServices: perCountry.get(c.code) ?? 0 })),
+  };
+}
