@@ -24,6 +24,7 @@ const PUBLIC_EXACT = new Set([
   '/sms-api',
   '/sms-activate-alternative',
   '/blog',
+  '/llms.txt',
   '/login',
   '/register',
   '/verify-email',
