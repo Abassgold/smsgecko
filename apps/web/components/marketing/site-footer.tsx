@@ -9,6 +9,8 @@ const COLUMNS: { title: string; links: { label: string; href: string }[] }[] = [
       { label: 'Virtual Numbers', href: '/' },
       { label: 'SMS Verification', href: '/' },
       { label: 'Platforms', href: '/platforms' },
+      { label: 'Numbers by service', href: '/services' },
+      { label: 'Numbers by country', href: '/country' },
       { label: 'Pricing', href: '/pricing' },
     ],
   },
