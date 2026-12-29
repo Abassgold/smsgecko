@@ -10,6 +10,9 @@ import { JsonLd, breadcrumbLd, faqLd } from '@/components/marketing/seo';
 import { formatUsd } from '@/lib/format';
 import { catalogGet, type ServiceOffersData } from '@/lib/server-api';
 import { MIN_STOCKED_FOR_PAGE } from '@/lib/indexing';
+import { withArticle } from '@/lib/country';
+import { serviceGuide } from '@/lib/guides';
+import { GuideSection } from '@/components/marketing/guide-section';
 
 export const revalidate = 60;
 export function generateStaticParams() {
@@ -42,6 +45,7 @@ export default async function ServicePage({ params }: Props) {
   const inStock = stocked(data); // already sorted cheapest first by the API
   const cheapest = inStock[0];
   const dearest = inStock[inStock.length - 1];
+  const guide = serviceGuide(data.service.slug);
   const sample = inStock.slice(0, 6).map((o) => o.country).join(', ');
 
   const faqs: QA[] = [
@@ -52,7 +56,7 @@ export default async function ServicePage({ params }: Props) {
         : `There is no ${name} stock right now. Stock changes through the day, so check back soon.`,
     },
     ...(cheapest && dearest
-      ? [{ q: `How much is a ${name} verification number?`, a: `Prices for ${name} numbers currently run from ${formatUsd(cheapest.priceMicro)} (${cheapest.country}) up to ${formatUsd(dearest.priceMicro)} (${dearest.country}). You pay per number, and the order is refunded automatically if no SMS arrives before it expires.` }]
+      ? [{ q: `How much is ${withArticle(name)} verification number?`, a: `Prices for ${name} numbers currently run from ${formatUsd(cheapest.priceMicro)} (${cheapest.country}) up to ${formatUsd(dearest.priceMicro)} (${dearest.country}). You pay per number, and the order is refunded automatically if no SMS arrives before it expires.` }]
       : []),
   ];
 
@@ -84,6 +88,8 @@ export default async function ServicePage({ params }: Props) {
             ))}
           </ul>
 
+          {guide && <GuideSection title={`Using a number for ${name}`} guide={guide} />}
+
           {inStock.length > 1 && (
             <div className="mt-10 max-w-2xl text-[15px] leading-relaxed text-muted">
               <h2 className="text-xl font-bold text-text">Cheapest countries for {name}</h2>
@@ -103,7 +109,7 @@ export default async function ServicePage({ params }: Props) {
           </div>
 
           <div className="mt-10">
-            <Button href="/register" size="lg">Get a {name} number</Button>
+            <Button href="/register" size="lg">Get {withArticle(name)} number</Button>
           </div>
         </Container>
       </Section>

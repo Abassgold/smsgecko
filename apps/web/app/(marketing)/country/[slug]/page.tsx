@@ -10,6 +10,9 @@ import { JsonLd, breadcrumbLd, faqLd } from '@/components/marketing/seo';
 import { formatUsd } from '@/lib/format';
 import { catalogGet, type CountryOffersData } from '@/lib/server-api';
 import { MIN_STOCKED_FOR_PAGE } from '@/lib/indexing';
+import { withArticle } from '@/lib/country';
+import { countryGuide } from '@/lib/guides';
+import { GuideSection } from '@/components/marketing/guide-section';
 
 // Built on the first visit, then served from cache and rebuilt at most once a minute (prices and stock are at most 60 s old).
 export const revalidate = 60;
@@ -45,17 +48,18 @@ export default async function CountryPage({ params }: Props) {
   const byPrice = [...inStock].sort((a, b) => a.priceMicro - b.priceMicro);
   const cheapest = byPrice[0];
   const dearest = byPrice[byPrice.length - 1];
+  const guide = countryGuide(c.slug);
   const sample = inStock.slice(0, 6).map((o) => o.service).join(', ');
 
   const faqs: QA[] = [
     {
-      q: `Which services work with a ${c.name} number?`,
+      q: `Which services work with ${withArticle(c.name)} number?`,
       a: inStock.length
         ? `SMSGecko currently has ${c.name} numbers in stock for ${inStock.length} services, including ${sample}. The list above shows each price and how many numbers are left.`
         : `There is no ${c.name} stock right now. Stock changes through the day, so check back soon or try another country.`,
     },
     ...(cheapest && dearest
-      ? [{ q: `How much is a ${c.name}${c.dialCode ? ` (+${c.dialCode})` : ''} number?`, a: `Prices for ${c.name} numbers currently run from ${formatUsd(cheapest.priceMicro)} (${cheapest.service}) up to ${formatUsd(dearest.priceMicro)} (${dearest.service}). You pay per number, and the order is refunded automatically if no SMS arrives before it expires.` }]
+      ? [{ q: `How much is ${withArticle(c.name)}${c.dialCode ? ` (+${c.dialCode})` : ''} number?`, a: `Prices for ${c.name} numbers currently run from ${formatUsd(cheapest.priceMicro)} (${cheapest.service}) up to ${formatUsd(dearest.priceMicro)} (${dearest.service}). You pay per number, and the order is refunded automatically if no SMS arrives before it expires.` }]
       : []),
     ...(c.dialCode ? [{ q: `What is the dialing code for ${c.name}?`, a: `${c.name} numbers start with +${c.dialCode}. Enter the number exactly as shown on your order when the service asks for a phone number.` }] : []),
   ];
@@ -70,7 +74,7 @@ export default async function CountryPage({ params }: Props) {
           {c.flagEmoji} {c.name} numbers{c.dialCode ? ` (+${c.dialCode})` : ''}
         </h1>
         <p className="mt-3 max-w-2xl text-[15px] leading-relaxed text-muted">
-          Receive SMS verification codes on a {c.name} number for any of these services. Pay per number; if no SMS arrives, the order is refunded to your balance automatically.
+          Receive SMS verification codes on {withArticle(c.name)} number for any of these services. Pay per number; if no SMS arrives, the order is refunded to your balance automatically.
         </p>
       </Container>
 
@@ -89,6 +93,8 @@ export default async function CountryPage({ params }: Props) {
               </li>
             ))}
           </ul>
+
+          {guide && <GuideSection title={`Using ${withArticle(c.name)} number`} guide={guide} />}
 
           {byPrice.length > 1 && (
             <div className="mt-10 max-w-2xl text-[15px] leading-relaxed text-muted">
@@ -111,7 +117,7 @@ export default async function CountryPage({ params }: Props) {
           )}
 
           <div className="mt-10">
-            <Button href="/register" size="lg">Get a {c.name} number</Button>
+            <Button href="/register" size="lg">Get {withArticle(c.name)} number</Button>
           </div>
         </Container>
       </Section>

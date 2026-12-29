@@ -12,3 +12,9 @@ export function countryLabel(code: string | null | undefined, withName = true): 
     return `${flag} ${code}`;
   }
 }
+
+/** "a Nigeria", "an Indonesia", "a United States": the right article plus the name, for sentences like "on a ... number". */
+export function withArticle(name: string): string {
+  const an = /^[aeiou]/i.test(name) && !/^(uni|ukr|uga|uru|uzb)/i.test(name);
+  return `${an ? 'an' : 'a'} ${name}`;
+}
