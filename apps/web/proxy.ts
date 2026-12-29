@@ -32,7 +32,7 @@ const PUBLIC_EXACT = new Set([
   '/verify-email',
 ]);
 
-const PUBLIC_PREFIXES = ['/docs/', '/verify-email/', '/blog/', '/country/', '/services/'];
+const PUBLIC_PREFIXES = ['/docs/', '/verify-email/', '/blog/', '/country/', '/services/', '/services-az/'];
 
 const AUTH_ONLY = new Set(['/login', '/register']);
 

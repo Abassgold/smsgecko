@@ -2,6 +2,7 @@ import type { MetadataRoute } from 'next';
 import { POSTS } from '@/lib/blog';
 import { catalogGet, type CatalogPagesData } from '@/lib/server-api';
 import { MIN_STOCKED_FOR_PAGE } from '@/lib/indexing';
+import { LETTERS, listedServices } from '@/lib/az';
 
 const SITE_URL = 'https://www.smsgecko.com';
 
@@ -47,5 +48,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...(pages?.countries ?? []).filter((c) => c.stockedServices >= MIN_STOCKED_FOR_PAGE).map((c) => ({ url: `${SITE_URL}/country/${c.slug}`, changeFrequency: 'daily' as const, priority: 0.6 })),
     ...(pages?.services ?? []).filter((s) => s.stockedCountries >= MIN_STOCKED_FOR_PAGE).map((s) => ({ url: `${SITE_URL}/services/${s.slug}`, changeFrequency: 'daily' as const, priority: 0.6 })),
   ];
-  return [...fixed, ...catalog];
+  const { byLetter } = listedServices(pages);
+  const letters: MetadataRoute.Sitemap = LETTERS.filter((l) => byLetter.has(l)).map((l) => ({ url: `${SITE_URL}/services-az/${l}`, changeFrequency: 'weekly' as const, priority: 0.5 }));
+  return [...fixed, ...letters, ...catalog];
 }
