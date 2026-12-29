@@ -58,6 +58,58 @@ export async function catalogCached<T>(key: string, load: () => Promise<T>): Pro
   return data;
 }
 
+/* ---------------- finished page views: small, bounded, one computation at a time ---------------- */
+
+/**
+ * For the public catalog pages. Unlike catalogCached it (1) keeps at most VIEW_MAX finished results, oldest dropped
+ * first, so crawling 200 countries can never pile up in memory; (2) shares one in-flight computation between
+ * simultaneous requests for the same key; (3) never caches a result `cacheable` rejects (a "not ready yet" answer);
+ * and (4) lets at most HEAVY_MAX computations run at once, the rest wait. Cache the FINISHED view, never the large
+ * intermediate maps it was built from: a heap-out-of-memory crash on a Starter instance came from caching those.
+ */
+const VIEW_TTL_MS = 300_000;
+const VIEW_MAX = 300;
+const HEAVY_MAX = 2;
+const views = new Map<string, CacheEntry>();
+const pending = new Map<string, Promise<unknown>>();
+let heavyActive = 0;
+const heavyQueue: Array<() => void> = [];
+
+async function heavy<T>(fn: () => Promise<T>): Promise<T> {
+  if (heavyActive >= HEAVY_MAX) await new Promise<void>((resolve) => heavyQueue.push(resolve));
+  heavyActive++;
+  try {
+    return await fn();
+  } finally {
+    heavyActive--;
+    heavyQueue.shift()?.();
+  }
+}
+
+export async function viewCached<T>(
+  key: string,
+  load: () => Promise<T>,
+  cacheable: (data: T) => boolean = () => true,
+): Promise<T> {
+  const hit = views.get(key);
+  if (hit && Date.now() - hit.at < VIEW_TTL_MS) return hit.data as T;
+  const running = pending.get(key);
+  if (running) return running as Promise<T>;
+  const p = heavy(load)
+    .then((data) => {
+      if (cacheable(data)) {
+        views.delete(key);
+        views.set(key, { data, at: Date.now() });
+        while (views.size > VIEW_MAX) views.delete(views.keys().next().value as string);
+      }
+      return data;
+    })
+    .finally(() => pending.delete(key));
+  pending.set(key, p);
+  return p;
+}
+
 export function bustCatalogCache(): void {
   cache.clear();
+  views.clear();
 }

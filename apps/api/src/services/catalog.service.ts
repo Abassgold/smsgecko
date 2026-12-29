@@ -16,6 +16,7 @@ import {
   bustCatalogCache,
   buildOfferId,
   catalogCached,
+  viewCached,
   iso2ToFlag,
   sellPriceMicro,
 } from '../lib/catalog.js';
@@ -467,52 +468,73 @@ export async function countryOffersBySlug(slug: string): Promise<CountryOffersVi
   const ctries = withSlugs(await countries());
   const c = ctries.find((x) => x.slug === slug);
   if (!c) return null;
-  const all = await catalogCached(`pages:country:${c.code}`, () => priceTiersAllServices(undefined, c.code));
-  if (!all) return 'unavailable';
   const svcs = new Map(withSlugs(await services()).map((s) => [s.code, s]));
-  const offers: CountryOffersView['offers'] = [];
-  for (const [serviceCode, byCountry] of all) {
-    const s = svcs.get(serviceCode);
-    const sum = s ? summarise(byCountry.get(c.code) ?? []) : null;
-    if (s && sum) offers.push({ service: s.name, serviceSlug: s.slug, ...sum });
-  }
-  offers.sort((a, b) => a.service.localeCompare(b.service));
-  return { country: { slug: c.slug, name: c.name, flagEmoji: iso2ToFlag(c.iso2), dialCode: c.dialCode ?? '' }, offers };
+  return viewCached<CountryOffersView | 'unavailable'>(
+    `pages:country:${c.code}`,
+    async () => {
+      const all = await priceTiersAllServices(undefined, c.code);
+      if (!all) return 'unavailable';
+      const offers: CountryOffersView['offers'] = [];
+      for (const [serviceCode, byCountry] of all) {
+        const s = svcs.get(serviceCode);
+        const sum = s ? summarise(byCountry.get(c.code) ?? []) : null;
+        if (s && sum) offers.push({ service: s.name, serviceSlug: s.slug, ...sum });
+      }
+      offers.sort((a, b) => a.service.localeCompare(b.service));
+      return { country: { slug: c.slug, name: c.name, flagEmoji: iso2ToFlag(c.iso2), dialCode: c.dialCode ?? '' }, offers };
+    },
+    (d) => d !== 'unavailable',
+  );
 }
 
 export async function serviceOffersBySlug(slug: string): Promise<ServiceOffersView | 'unavailable' | null> {
   const s = withSlugs(await services()).find((x) => x.slug === slug);
   if (!s) return null;
-  const byCountry = await catalogCached(`pages:service:${s.code}`, () => priceTiersByCountry(s.code));
   const names = new Map(withSlugs(await countries()).map((c) => [c.code, c]));
-  const offers: ServiceOffersView['offers'] = [];
-  for (const [countryCode, tiers] of byCountry) {
-    const c = names.get(countryCode);
-    const sum = c ? summarise(tiers) : null;
-    if (c && sum) offers.push({ country: c.name, countrySlug: c.slug, flagEmoji: iso2ToFlag(c.iso2), ...sum });
-  }
-  if (!offers.length) return 'unavailable';
-  offers.sort((a, b) => a.priceMicro - b.priceMicro);
-  return { service: { slug: s.slug, name: s.name }, offers };
+  return viewCached<ServiceOffersView | 'unavailable'>(
+    `pages:service:${s.code}`,
+    async () => {
+      const byCountry = await priceTiersByCountry(s.code);
+      const offers: ServiceOffersView['offers'] = [];
+      for (const [countryCode, tiers] of byCountry) {
+        const c = names.get(countryCode);
+        const sum = c ? summarise(tiers) : null;
+        if (c && sum) offers.push({ country: c.name, countrySlug: c.slug, flagEmoji: iso2ToFlag(c.iso2), ...sum });
+      }
+      if (!offers.length) return 'unavailable';
+      offers.sort((a, b) => a.priceMicro - b.priceMicro);
+      return { service: { slug: s.slug, name: s.name }, offers };
+    },
+    (d) => d !== 'unavailable',
+  );
 }
 
-/** Every service and country that has a page, with how much is in stock: feeds the sitemap and the index pages. */
+/**
+ * Every service and country that has a page, with how much is in stock: feeds the sitemap and the index pages.
+ * Streams the stored offers through a database cursor and only counts, so memory stays flat however big the catalog
+ * is; only the small finished counts are cached. Counts skip admin-disabled offers but not the USA→Canada WhatsApp
+ * reroute, so they can differ by a little from a page's own list (the page decides its own noindex).
+ */
 export async function catalogPages(): Promise<CatalogPagesView | 'unavailable'> {
-  const all = await catalogCached('pages:index', () => priceTiersAllServices());
-  if (!all) return 'unavailable';
-  const svcs = withSlugs(await services());
-  const ctries = withSlugs(await countries());
-  const perCountry = new Map<string, number>();
-  const perService = new Map<string, number>();
-  for (const [serviceCode, byCountry] of all) {
-    for (const [countryCode, tiers] of byCountry) {
-      if (!tiers.some(inStock)) continue;
-      perService.set(serviceCode, (perService.get(serviceCode) ?? 0) + 1);
-      perCountry.set(countryCode, (perCountry.get(countryCode) ?? 0) + 1);
+  const a = await active();
+  if (!a || !(await storedFresh(a.id))) return 'unavailable';
+  return viewCached<CatalogPagesView>(`pages:index:${a.id}`, async () => {
+    const perService = new Map<string, number>();
+    const perCountry = new Map<string, number>();
+    const cursor = CatalogOffer.find({ providerConfigId: a.id, adminDisabled: { $ne: true }, 'tiers.0': { $exists: true } })
+      .select('serviceCode countryCode tiers.stock')
+      .lean()
+      .cursor();
+    for await (const d of cursor) {
+      if (!d.tiers.some((t) => t.stock == null || t.stock > 0)) continue;
+      perService.set(d.serviceCode, (perService.get(d.serviceCode) ?? 0) + 1);
+      perCountry.set(d.countryCode, (perCountry.get(d.countryCode) ?? 0) + 1);
     }
-  }
-  return {
-    services: svcs.map((s) => ({ slug: s.slug, name: s.name, stockedCountries: perService.get(s.code) ?? 0 })),
-    countries: ctries.map((c) => ({ slug: c.slug, name: c.name, stockedServices: perCountry.get(c.code) ?? 0 })),
-  };
+    const svcs = withSlugs(await services());
+    const ctries = withSlugs(await countries());
+    return {
+      services: svcs.map((s) => ({ slug: s.slug, name: s.name, stockedCountries: perService.get(s.code) ?? 0 })),
+      countries: ctries.map((c) => ({ slug: c.slug, name: c.name, stockedServices: perCountry.get(c.code) ?? 0 })),
+    };
+  });
 }
