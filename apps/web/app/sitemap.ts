@@ -23,8 +23,9 @@ const ROUTES: Array<{ path: string; priority: number; changeFrequency: 'daily' |
   { path: '/register', priority: 0.5, changeFrequency: 'monthly' },
 ];
 
-// Rebuilt at most hourly. Only catalog pages with enough stock are listed (the rest are noindex).
-export const revalidate = 3600;
+// Built per request (the catalog data is cached for an hour by fetch), so an API that is down during a deploy cannot
+// freeze a catalog-less sitemap into the build. Only catalog pages with enough stock are listed (the rest are noindex).
+export const dynamic = 'force-dynamic';
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // Only blog posts carry a real date. Stamping every URL with "now" on each request teaches crawlers that nothing

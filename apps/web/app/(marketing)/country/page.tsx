@@ -5,7 +5,9 @@ import { Section } from '@/components/ui/section';
 import { catalogGet, type CatalogPagesData } from '@/lib/server-api';
 import { MIN_STOCKED_FOR_PAGE } from '@/lib/indexing';
 
-export const revalidate = 300;
+// Rendered per request, never at build time: the catalog comes from the API, which may be down or restarting while this
+// app builds (a 502 there failed a production deploy). The data itself is cached for 5 minutes by fetch.
+export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
   title: 'Virtual phone numbers by country',
