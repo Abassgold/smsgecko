@@ -7,6 +7,7 @@ import { Badge } from '@/components/ui/badge';
 import { StatRow } from '@/components/ui/stat';
 import { CodeBlock } from '@/components/ui/code-block';
 import { Accordion } from '@/components/ui/accordion';
+import { languageAlternates } from '@/lib/i18n/locales';
 import { SignupsToday } from '@/components/marketing/signups-today';
 import { GeckoGlyph } from '@/components/marketing/gecko-mark';
 import {
@@ -20,7 +21,8 @@ import {
 } from '@/components/marketing/content';
 
 export const metadata: Metadata = {
-  alternates: { canonical: '/' },
+  // hreflang: the English page lists every translation, and each translation lists it back.
+  alternates: { canonical: '/', languages: languageAlternates() },
 };
 
 export default function LandingPage() {

@@ -3,6 +3,7 @@ import { POSTS } from '@/lib/blog';
 import { catalogGet, type CatalogPagesData } from '@/lib/server-api';
 import { MIN_STOCKED_FOR_PAGE } from '@/lib/indexing';
 import { LETTERS, listedServices } from '@/lib/az';
+import { LOCALES } from '@/lib/i18n/locales';
 
 const SITE_URL = 'https://www.smsgecko.com';
 
@@ -18,6 +19,7 @@ const ROUTES: Array<{ path: string; priority: number; changeFrequency: 'daily' |
   ...POSTS.map((p) => ({ path: `/blog/${p.slug}`, priority: 0.6, changeFrequency: 'monthly' as const, lastModified: p.date })),
   { path: '/country', priority: 0.7, changeFrequency: 'daily' },
   { path: '/services', priority: 0.7, changeFrequency: 'daily' },
+  ...LOCALES.map((l) => ({ path: `/${l.path}`, priority: 0.5, changeFrequency: 'monthly' as const })),
   { path: '/faq', priority: 0.6, changeFrequency: 'monthly' },
   { path: '/contact', priority: 0.4, changeFrequency: 'monthly' },
   { path: '/login', priority: 0.3, changeFrequency: 'monthly' },

@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { Container } from '@/components/ui/container';
 import { Logo } from './logo';
+import { LOCALES } from '@/lib/i18n/locales';
 
 const COLUMNS: { title: string; links: { label: string; href: string }[] }[] = [
   {
@@ -62,7 +63,14 @@ export function SiteFooter() {
             </div>
           ))}
         </div>
-        <div className="mt-12 border-t border-border pt-6 text-xs text-faint">
+        <ul className="mt-10 flex flex-wrap gap-x-5 gap-y-2 text-sm text-muted" aria-label="Languages">
+          {LOCALES.map((l) => (
+            <li key={l.path}>
+              <Link href={`/${l.path}`} hrefLang={l.hreflang} lang={l.hreflang} className="hover:text-text">{l.name}</Link>
+            </li>
+          ))}
+        </ul>
+        <div className="mt-6 border-t border-border pt-6 text-xs text-faint">
           © {new Date().getFullYear()} SMSGecko. All rights reserved.
         </div>
       </Container>

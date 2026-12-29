@@ -27,6 +27,12 @@ const PUBLIC_EXACT = new Set([
   '/country',
   '/services',
   '/llms.txt',
+  // Translated landing pages (see lib/i18n/locales.ts).
+  '/es',
+  '/pt',
+  '/fr',
+  '/ar',
+  '/hi',
   '/login',
   '/register',
   '/verify-email',
